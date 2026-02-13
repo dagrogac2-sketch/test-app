@@ -31,11 +31,24 @@ class TmdbService
                     'verify' => false
                 ])->get($this->baseUrl . $endpoint, array_merge(['api_key' => $this->apiKey], $params));
             } else {
-                throw $e;
+                // Return an error response if other connection issues occur
+                return ['success' => false, 'error' => $e->getMessage()];
             }
         }
         
-        return $response->json();
+        // Check if the response has an error from TMDB API
+        $responseData = $response->json();
+        
+        // If TMDB returns an error (like invalid API key), it will have 'status_code' and 'status_message'
+        if (isset($responseData['status_code'])) {
+            return [
+                'success' => false, 
+                'error' => $responseData['status_message'] ?? 'TMDB API Error',
+                'results' => []
+            ];
+        }
+        
+        return $responseData;
     }
 
     /**

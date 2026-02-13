@@ -48,15 +48,28 @@ class MovieController extends Controller
             $moviesData = $this->tmdbService->getPopularMovies($page);
         }
 
-        $movies = collect($moviesData['results'])->map(function ($movie) {
+        // Check if the API returned an error
+        if (isset($moviesData['success']) && $moviesData['success'] === false) {
+            // Handle API error - maybe show an empty list or error message
+            return Inertia::render('Movies/Index', [
+                'movies' => collect([]),
+                'currentPage' => $page,
+                'totalPages' => 0,
+                'searchQuery' => $searchQuery,
+            ]);
+        }
+
+        // Check if 'results' key exists in the response
+        $results = $moviesData['results'] ?? [];
+        $movies = collect($results)->map(function ($movie) {
             return [
-                'id' => $movie['id'],
-                'title' => $movie['title'],
-                'poster_path' => $movie['poster_path'],
-                'release_date' => $movie['release_date'],
-                'vote_average' => $movie['vote_average'],
-                'overview' => $movie['overview'],
-                'is_favorite' => Favorite::where('tmdb_id', $movie['id'])->exists(),
+                'id' => $movie['id'] ?? null,
+                'title' => $movie['title'] ?? 'Unknown Title',
+                'poster_path' => $movie['poster_path'] ?? null,
+                'release_date' => $movie['release_date'] ?? null,
+                'vote_average' => $movie['vote_average'] ?? 0,
+                'overview' => $movie['overview'] ?? 'No overview available',
+                'is_favorite' => isset($movie['id']) ? Favorite::where('tmdb_id', $movie['id'])->exists() : false,
             ];
         });
 
@@ -76,14 +89,19 @@ class MovieController extends Controller
         $movie = $this->tmdbService->getMovieDetails($id);
         $credits = $this->tmdbService->getMovieCredits($id);
         
+        // Check if movie details were retrieved successfully
+        if (isset($movie['success']) && $movie['success'] === false) {
+            abort(404, 'Movie not found');
+        }
+        
         // Extract actors (first 10)
-        $actors = collect($credits['cast'])
+        $actors = collect($credits['cast'] ?? [])
             ->take(10)
             ->map(function ($person) {
                 return [
-                    'name' => $person['name'],
-                    'character' => $person['character'],
-                    'profile_path' => $person['profile_path'],
+                    'name' => $person['name'] ?? 'Unknown Actor',
+                    'character' => $person['character'] ?? 'Unknown Character',
+                    'profile_path' => $person['profile_path'] ?? null,
                 ];
             })
             ->toArray();
@@ -92,15 +110,15 @@ class MovieController extends Controller
 
         return Inertia::render('Movies/Show', [
             'movie' => [
-                'id' => $movie['id'],
-                'title' => $movie['title'],
-                'poster_path' => $movie['poster_path'],
-                'backdrop_path' => $movie['backdrop_path'],
-                'release_date' => $movie['release_date'],
-                'vote_average' => $movie['vote_average'],
-                'overview' => $movie['overview'],
-                'runtime' => $movie['runtime'],
-                'genres' => $movie['genres'],
+                'id' => $movie['id'] ?? null,
+                'title' => $movie['title'] ?? 'Unknown Title',
+                'poster_path' => $movie['poster_path'] ?? null,
+                'backdrop_path' => $movie['backdrop_path'] ?? null,
+                'release_date' => $movie['release_date'] ?? null,
+                'vote_average' => $movie['vote_average'] ?? 0,
+                'overview' => $movie['overview'] ?? 'No overview available',
+                'runtime' => $movie['runtime'] ?? null,
+                'genres' => $movie['genres'] ?? [],
                 'is_favorite' => $isFavorite,
             ],
             'actors' => $actors,
